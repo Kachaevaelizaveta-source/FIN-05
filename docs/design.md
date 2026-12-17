@@ -7,41 +7,7 @@
 
 # Система рассрочки
 
-# Система рассрочки
 
-```mermaid
-flowchart LR
-    %% Внешние сущности слева
-    Buyer[Покупатель]
-    IM[ИМ партнер]
-
-    %% Основная система (пунктирная рамка)
-    subgraph System [ ]
-        Widget[Виджет рассрочки]
-        Scoring[Скоринг]
-        Confirm[Подтверждение заказа]
-        DB[БД]
-        Admin[Админка]
-    end
-
-    %% Внешние сущности справа
-    PayProvider[Платежный провайдер]
-    CreditHistory[Система сверки данных]
-    Business[Кредитный бизнес]
-
-    %% Связи слева
-    Buyer -->|вводит данные| Widget
-    Widget -->|сумма, срок| IM
-    Scoring -->|Пдн, решение| Widget
-    IM -->|подтверждение| Confirm
-
-    %% Связи справа
-    System <-->|токены| PayProvider
-    System <-->|данные| CreditHistory
-    System <-->|заявки, решения| Business
-
-    %% Стили пунктирной рамки (при необходимости)
-    style System fill:none,stroke:#999,stroke-dasharray: 5 5
 
 
 ## Пояснение
@@ -59,69 +25,7 @@ flowchart LR
 
 # Ключевой сценарий · последовательность (C4, уровень 2)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Buyer as Покупатель
-    participant Widget as Виджет рассрочки (checkout)
-    participant Shop as Бэкенд партнёра (учёт заказов)
-    participant API as API-шлюз
-    participant Core as BNPJ_Core (модульный монолит)
-    participant Scoring as Провайдер скоринга
-    participant Pay as Платёжный провайдер
 
-    rect rgb(235, 245, 255)
-    Note over Buyer,Pay: Основной поток (happy path)
-    Buyer->>Widget: 1. Клик «Оформить в рассрочку» (событие element_click)
-    Widget->>API: 2. POST /v1/quotes (orderId, amount, expiry) [sync REST]
-    API->>Core: 3. quote(amount)
-    Core-->>API: 4. Terms (1, 3, 6, 12 мес, payment/month)
-    API-->>Widget: 5. 200 (options[])
-    Widget-->>Buyer: 6. Условия + текст согласия
-    Buyer->>Widget: 7. One-click «Оформить и согласиться» (клик логируется как акцепт с версией текста)
-    Widget->>API: 8. POST /v1/applications (orderId, amount, phone, consentVersion, idempotencyKey) [sync REST]
-    API->>Core: 9. Создать заявку
-    Core->>Core: 10. Сохранить согласие + заявку (статус ON_REVIEW, PostgreSQL, ACID)
-    Core->>Scoring: 11. POST /score (applicationId) [sync REST, SLA ≤ 3 с (p95)]
-    Scoring-->>Core: 12. approved, true, limit, score
-    Core->>Core: 13. Решение + график платежей (одна ACID-транзакция)
-    Core-->>API: 14. 200 (approved, amount, term, schedule)
-    API-->>Widget: 15. 200
-    Widget-->>Buyer: 16. Подтверждение + график платежей
-    Core->>Shop: 17. POST /callback (orderConfirmed) [async webhook, at-least-once, HMAC]
-    Shop-->>Core: 18. 200 OK (обработка идемпотентна по idempotencyKey)
-    Widget->>Pay: 19. Ввод карты в SDK/iframe провайдера (токенизация)
-    Pay-->>Widget: 20. cardToken
-    Widget->>API: 21. POST /v1/applications/{id}/card (cardToken) [sync REST]
-    API->>Core: 22. Привязать токен к графику
-    Core-->>API: 23. 200 OK
-    end
-
-    rect rgb(255, 235, 235)
-    Note over Buyer,Pay: Альтернатива 1 · отказ скоринга
-    alt [declined == true]
-        Scoring-->>Core: 24. approved = false
-        Core-->>API: 25. 200 (approved=false)
-        API-->>Widget: 26. 200
-        Widget-->>Buyer: 27. «Рассрочка недоступна», другие способы оплаты
-        Note over Widget,Shop: Корзина партнёра сохранена, заказ не подтверждён, товар не заблокирован
-    end
-    end
-
-    rect rgb(255, 245, 220)
-    Note over Buyer,Pay: Альтернатива 2 · таймаут скоринга > 5 с
-    alt [нет решения за 5 с]
-        Scoring-->>Core: 28. 202 (status IN_PROGRESS)
-        Core-->>API: 29. 202
-        API-->>Widget: 30. «Заявка в обработке» — checkout не блокируется
-        Scoring->>Core: 31. POST /callback (decision) [async webhook]
-        Core->>Core: 32. Решение + график
-        Core->>Shop: 33. POST /callback (orderConfirmed) [async webhook, at-least-once]
-        Shop-->>Core: 34. 200 OK
-        Core->>Buyer: 35. SMS «Решение готово» [async через брокер, at-least-once]
-    end
-    end
-```
 
 **Состояния заявки:** `ON_REVIEW` → `APPROVED` / `DECLINED` / `IN_PROGRESS` → `MANUAL_REVIEW` (при расхождении). Переход к решению, отказ, таймаут или ручной разбор.
 
