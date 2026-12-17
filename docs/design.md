@@ -5,36 +5,42 @@
 
 В границах задачи — виджет рассрочки, скоринг, подтверждение заказа, БД и админка. Партнёр (интернет-магазин) владеет заказом и корзиной. Платёжный провайдер, система сверки данных и кредитный бизнес — внешние системы.
 
+# Система рассрочки
+
 ```mermaid
 flowchart LR
-    Buyer([Покупатель])
-    Partner([ИМ (партнёр)])
+    %% Внешние сущности слева
+    Buyer[Покупатель]
+    IM[ИМ партнер]
 
-    subgraph System["Сервис рассрочки (границы задачи)"]
+    %% Основная система (пунктирная рамка)
+    subgraph System [ ]
         Widget[Виджет рассрочки]
         Scoring[Скоринг]
         Confirm[Подтверждение заказа]
-        DB[(БД)]
+        DB[БД]
         Admin[Админка]
     end
 
-    PayProvider([Платёжный провайдер])
-    Reconcile([Система сверки данных])
-    CreditBiz([Кредитный бизнес])
+    %% Внешние сущности справа
+    PayProvider[Платежный провайдер]
+    CreditHistory[Система сверки данных]
+    Business[Кредитный бизнес]
 
+    %% Связи слева
     Buyer -->|вводит данные| Widget
-    Partner -->|сумма, срок| Widget
-    Partner -->|подтверждение| Confirm
-    Widget <-->|ПДн, решение| Scoring
+    Widget -->|сумма, срок| IM
+    Scoring -->|Пдн, решение| Widget
+    IM -->|подтверждение| Confirm
 
-    Widget <-->|токены| PayProvider
-    Confirm <-->|данные| Reconcile
-    Admin <-->|заявки, решения| CreditBiz
+    %% Связи справа
+    System <-->|токены| PayProvider
+    System <-->|данные| CreditHistory
+    System <-->|заявки, решения| Business
 
-    Scoring --- DB
-    Confirm --- DB
-    Admin --- DB
-```
+    %% Стили пунктирной рамки (при необходимости)
+    style System fill:none,stroke:#999,stroke-dasharray: 5 5
+
 
 ## Пояснение
 
