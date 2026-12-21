@@ -19,4 +19,4 @@ FIN-05 FinTech / Embedded Finance
 
 ## Разработчику
 
-[Задача на прототип](docs/task.md) · [Как принимаем работу](docs/acceptance.md)
+[Задача на прототип](docs/task.md) · [Как принимаем работу](docs/acceptance.md) ·  [Приёмка работы и решения](docs/acceptance-review.md)
